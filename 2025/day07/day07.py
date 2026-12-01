@@ -8,39 +8,28 @@ layers = [
     {i for i, c in enumerate(line) if c == "^"} for line in f if line.find("^") >= 0
 ]
 
-# count = 0
+count = 0
 
-# def pass_through(beams, layer):
-#     global count
-#     newbeams = set()
-#     for beam in beams:
-#         if beam not in layer:
-#             newbeams.add(beam)
-#         else:
-#             count += 1
-#             newbeams.update({beam - 1, beam + 1})
-#     return newbeams
-
-
-# def pass_through_all(beams, layers):
-#     return reduce(lambda beams, layer: pass_through(beams, layer), layers, beams)
-
-# pass_through_all(beams, layers)
-# print(count)
 
 def pass_through(beams, layer):
-    newbeams = {}
-    for beamidx, beamcount in beams.items():
-        if beamidx not in layer:
-            newbeams[beamidx] = newbeams.setdefault(beamidx, 0) + beamcount
-        else:
-            newbeams[beamidx - 1] = newbeams.setdefault(beamidx - 1, 0) + beamcount
-            newbeams[beamidx + 1] = newbeams.setdefault(beamidx + 1, 0) + beamcount
-    return newbeams
+    project = lambda beam: ((beam + 1, beam - 1) if beam in layer else (beam,))
+        
+    def step(state, beam):
+        print(beam)
+        beams, splitcount = state
+        beamidx, count = beam
+        projs = project(beamidx)
+        for proj in projs:
+            beams[proj] = beams.get(proj, 0) + count
+        return (beams, splitcount + len(projs) - 1)
+
+    return reduce(step, beams.items(), ({}, 0))
+
 
 def pass_through_all(beams, layers):
     return reduce(lambda beams, layer: pass_through(beams, layer), layers, beams)
 
+
 final = pass_through_all(beams, layers)
-print(final)
+print(count)
 print(sum(final.values()))
