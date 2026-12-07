@@ -1,76 +1,48 @@
 import re
-from dataclasses import dataclass
-from collections import defaultdict
-
-@dataclass
-class Location:
-    x: int
-    y: int
-
-
-@dataclass
-class LocationFrom:
-    dx: int
-    dy: int
-    label: str
-
-
-@dataclass
-class LocationBetween:
-    left: str
-    right: str
-
-
-LINE_FORMATS = [
-    (
-        r"^(\w+) is at (\d+),(\d+)$",
-        lambda m: (m.group(1), Location(int(m.group(2)), int(m.group(3)))),
-    ),
-    (
-        r"^(\w+) is ([+-]?\d+),([+-]?\d+) from (\w+)$",
-        lambda m: (
-            m.group(1),
-            LocationFrom(int(m.group(2)), int(m.group(3)), m.group(4)),
-        ),
-    ),
-    (
-        r"^(\w+) is between (\w+) and (\w+)$",
-        lambda m: (m.group(1), LocationBetween(m.group(2), m.group(3))),
-    ),
-]
-
-
-def parse_row(row):
-    for format, build_instruction in LINE_FORMATS:
-        m = re.fullmatch(format, row)
-        if m is not None:
-            return build_instruction(m)
-    assert False, "Unrecognized instruction format"
-
+import numpy as np
 
 with open("input.txt") as f:
-    instructions = dict()
-    for row in f:
-        label, location = parse_row(row.strip())
-        instructions[label] = location
+    lines = f.read()
+    
+nodes = sorted(set(re.findall(r"[A-Z]+", lines)))
+equations = len(lines.split("\n")) * 2 
+idxs = {label: (2 * i, 2 * i + 1) for i, label in enumerate(nodes)}
+unknowns = len(nodes) * 2
 
-def locate(label):
-    instr = instructions[label]
-    if isinstance(instr, Location):
-        return instr.x, instr.y
-    elif isinstance(instr, LocationFrom):
-        other = locate(instr.label)
-        return instr.dx + other[0], instr.dy + other[1]
-    elif isinstance(instr, LocationBetween):
-        left = locate(instr.left)
-        right = locate(instr.right)
-        return (left[0] + right[0]) // 2, (left[1] + right[1]) // 2
+M = [[0] * unknowns for _ in range(equations)]
+b = [0] * equations
+
+for i, line in enumerate(lines.strip().split("\n")):
+    xline, yline = 2*i, 2*i+1
+    if m := re.fullmatch(r"^(\w+) is at (\d+),(\d+)$", line): # A is at x,y
+        ix, iy = idxs[m.group(1)]
+        x, y = int(m.group(2)), int(m.group(3))
+        M[xline][ix], b[xline] = 1, x # A.x = x
+        M[yline][iy], b[yline] = 1, y # A.y = y
+    elif m := re.fullmatch(r"^(\w+) is ([+-]?\d+),([+-]?\d+) from (\w+)$", line): # A is dx,dy from B
+        ix, iy = idxs[m.group(1)]
+        dx, dy = int(m.group(2)), int(m.group(3))
+        jx, jy = idxs[m.group(4)]
+        M[xline][ix], M[xline][jx], b[xline] = 1, -1, dx # A.x - B.x = dx
+        M[yline][iy], M[yline][jy], b[yline] = 1, -1, dy # A.y - B.y = dy
+    elif m := re.fullmatch(r"^(\w+) is between (\w+) and (\w+)$", line): # A is between B and C
+        ix, iy = idxs[m.group(1)]
+        jx, jy = idxs[m.group(2)]
+        kx, ky = idxs[m.group(3)]
+        M[xline][ix], M[xline][jx], M[xline][kx] = 1, -0.5, -0.5 # A.x - (B.x)/2 - (C.x)/2 = 0
+        M[yline][iy], M[yline][jy], M[yline][ky] = 1, -0.5, -0.5 # A.y - (B.y)/2 - (C.y)/2 = 0
+        
+# Solve Mu = b
+u = np.linalg.lstsq(np.array(M), np.array(b), rcond=None)[0]
 
 def part1():
-    return locate("SHOVEL")
+    solx, soly = idxs["SHOVEL"]
+    return round(u[solx]), round(u[soly])
 
 def part2():
-    return locate("JQ")
+    solx, soly = idxs["X"]
+    return round(u[solx]), round(u[soly])
+
 
 print(part1())
 print(part2())
