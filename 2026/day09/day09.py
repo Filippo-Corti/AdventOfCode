@@ -83,69 +83,57 @@ def part1(grid):
         filled = fillup(grid)
 
 
-def check_loop(grid):
-    for r in range(rows):
-        vert = 0
-        for c in range(cols):
-            if grid[(r, c)] in ["|FJL7"]: vert += 1
-        if vert % 2 != 0: return False
-    
-    for c in range(cols):
-        horiz = 0
-        for r in range(rows):
-            if grid[(r, c)] in ["-FJL7"]: horiz += 1
-        if horiz % 2 != 0: return False
-    return True
-
-def check_loop2(grid):
-    to_visit = len([v for v in grid.values() if v != '#'])
-    curr_p, d = (0, 0), (0, 1)
+def check_loop(grid, start=(0, 0)):
+    curr_p, d = start, next(
+        (DIRECTIONS[i] for i in range(4) if ENCODE[grid[start]][i] == 0)
+    )
     seen = {curr_p}
     while True:
         next_p = curr_p[0] + d[0], curr_p[1] + d[1]
         if next_p in seen:
-            #print(len(seen))
-            return len(seen) == to_visit
+            # print(f"Result is TRUE")
+            return True, len(seen)
         p = grid[next_p]
         p_enc = list(ENCODE[p])
         incoming_d = DIRECTIONS.index((-d[0], -d[1]))
-        if p == "#" or p_enc[incoming_d] != 0:
-            return False
+        if p in ".#" or p_enc[incoming_d] != 0:
+            # print(f"Result is FALSE")
+            return False, len(seen)
         p_enc[incoming_d] = 1
         d = DIRECTIONS[p_enc.index(0)]
         seen.add(next_p)
         curr_p = next_p
 
+
 def part2(grid):
+    to_visit = len([v for v in grid.values() if v != "#"])
 
-    def get_areas_to_fill():
-        points = next(((r, c) for (r, c), val in g.items() if val == "."))
+    def solve(g):
+        try:
+            tofill = next(((r, c) for (r, c), val in g.items() if val == "."))
+        except StopIteration:
+            loop, seen = check_loop(g)
+            return loop and seen == to_visit, g
+        candidates = infer(g, *tofill)
+        if len(candidates) == 0:
+            return False, None
+        for pipe in candidates:
+            new_g = g.copy()
+            new_g[tofill] = pipe
+            loop, seen = check_loop(new_g, tofill)  # Check if this adds an early loop
+            if loop and seen == to_visit:
+                return True, new_g
+            if loop and seen < to_visit:  # Do not even try if it loops early
+                continue
+            ok, new_g = solve(new_g)
+            if ok:
+                return True, new_g
+        return False, None
 
-    # def solve(g):
-    #     try:
-    #         tofill = next(((r, c) for (r, c), val in g.items() if val == "."))
-    #     except StopIteration:
-    #         return check_loop2(g), g
-    #     candidates = infer(g, *tofill)
-    #     if len(candidates) == 0:
-    #         return False, None
-    #     for pipe in candidates:
-    #         new_g = g.copy()
-    #         new_g[tofill] = pipe
-    #         ok, new_g = solve(new_g)
-    #         if ok:
-    #             return True, new_g
-    #     return False, None
-
-    # return solve(grid)
+    return solve(grid)
 
 
-print(part1(grid))
-draw(grid)
+part1(grid)
 print(score(grid))
-print("----")
 ok, g2 = part2(grid)
-print(ok)
-if ok:
-    draw(g2)
-    print(score(g2))
+print(score(g2))
