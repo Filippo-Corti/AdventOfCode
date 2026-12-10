@@ -31,21 +31,70 @@ print(robots)
 print(shelters)
 
 
+def move(node, dir):
+    (r, c), (dr, dc) = node, dir
+    if grid[(r + dr, c + dc)] != "#":
+        return r + dr, c + dc
+    return r, c
+
+
 def neighbours(node):
-    r, c = node
-    return ((r + dr, c + dc) for dr, dc in DIRECTIONS if grid[(r + dr, c + dc)] != "#")
+    return (move(node, dir) for dir in DIRECTIONS)
+
+
+def multi_neighbours(nodes):
+    neighss = [neighbours(node) for node in nodes]
+    return zip(*neighss)
+
+
+def future_cost(s1, s2):
+    return (s2[0] - s1[0]) + (s2[1] - s1[1])
+
+
+def future_multicost(s1s, s2s):
+    costs = [future_cost(s1, s2) for s1, s2 in zip(s1s, s2s)]
+    return max(costs) - min(costs)
 
 
 def shortest_path(start, dest):
     seen = {start}
-    frontier = [(0, start)]
+    frontier = [(future_cost(start, dest), 0, start)]
     while frontier:
-        curr_cost, curr_node = heappop(frontier)
+        _, curr_cost, curr_node = heappop(frontier)
         if curr_node == dest:
             return curr_cost
         for neigh_node in neighbours(curr_node):
             if neigh_node not in seen:
-                heappush(frontier, (curr_cost + 1, neigh_node))
+                heappush(
+                    frontier,
+                    (
+                        curr_cost + 1 + future_cost(neigh_node, dest),
+                        curr_cost + 1,
+                        neigh_node,
+                    ),
+                )
+                seen.add(neigh_node)
+    return -1
+
+
+def shortest_multipath(starts, dests):
+    starts, dests = tuple(starts), tuple(dests)
+    seen = {starts}
+    frontier = [(future_multicost(starts, dests), 0, starts)]
+    while frontier:
+        _, curr_cost, curr_node = heappop(frontier)
+        if curr_node == dests:
+            return curr_cost
+        for neigh_node in multi_neighbours(curr_node):
+            if neigh_node not in seen:
+                heappush(
+                    frontier,
+                    (
+                        curr_cost + 1 + future_multicost(neigh_node, dests),
+                        curr_cost + 1,
+                        neigh_node,
+                    ),
+                )
                 seen.add(neigh_node)
     return -1
 
@@ -57,4 +106,15 @@ def part1():
     )
 
 
+def part2():
+    tot = 1
+    for _, region in regions.items():
+        robots = tuple(r for r, s in region)
+        shelters = tuple(s for r, s in region)
+        tot *= shortest_multipath(robots, shelters)
+        print("Done")
+    return tot
+
+
 print(part1())
+print(part2())
