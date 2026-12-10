@@ -2,6 +2,7 @@ from collections import defaultdict
 from heapq import heappush, heappop
 from math import prod
 from itertools import batched
+from functools import lru_cache
 
 with open("input.txt") as f:
     lines = f.readlines()
@@ -52,10 +53,11 @@ def future_cost(s1, s2):
 
 
 def future_multicost(s1s, s2s):
-    costs = [future_cost(s1, s2) for s1, s2 in zip(s1s, s2s)]
-    return max(costs) - min(costs)
+    costs = [shortest_path(s1, s2) for s1, s2 in zip(s1s, s2s)]
+    return max(costs)
 
 
+@lru_cache
 def shortest_path(start, dest):
     seen = {start}
     frontier = [(future_cost(start, dest), 0, start)]
@@ -112,7 +114,6 @@ def part2():
         robots = tuple(r for r, s in region)
         shelters = tuple(s for r, s in region)
         tot *= shortest_multipath(robots, shelters)
-        print("Done")
     return tot
 
 
